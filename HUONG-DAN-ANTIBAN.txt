@@ -1,0 +1,85 @@
+DARK — BAN CO THEM ANTIBAN (chong quet / chong ban)
+====================================================
+
+1. DA THEM GI
+-------------
+Thu muc moi: AntiBan/
+  AntiBan/AntiBan.h    — API: AntiBanInstall / AntiBanSetEnabled / AntiBanStatusText
+  AntiBan/AntiBan.mm   — toan bo lop chong quet
+
+No tu chay khi dylib duoc nap (constructor), khong can bam gi.
+Trong menu: tab Setting -> muc ANTI-BAN co cong tac bat/tat va dong trang thai:
+    ON · 24 hooks · 12 patches
+Neu thay them chu "... blocked" nghia la iOS chan ghi vao vung du lieu do
+(__DATA_CONST). Khi do hook tu dong KHONG co tac dung o cho do va so blocked
+cho biet co bao nhieu o bi chan — gui so nay lai de can tiep.
+
+2. NO CHAN / AN NHUNG GI
+------------------------
+a) An dylib cua minh khoi danh sach module:
+   _dyld_image_count / _dyld_get_image_name / _dyld_get_image_header /
+   _dyld_get_image_vmaddr_slide / dladdr / +[NSBundle allFrameworks] /
+   +[NSBundle allBundles]
+   -> anti-cheat quet module khong thay DARK.dylib, substrate, ellekit...
+
+b) An dau vet jailbreak o tang file (open, openat, fopen, freopen, access,
+   stat, lstat, fstatat, statfs, opendir, readlink, realpath, getattrlist,
+   NSFileManager fileExists/contentsOfDirectory/attributes/isReadable...,
+   NSURL checkResourceIsReachable, canOpenURL:):
+   Cydia, Sileo, Zebra, Filza, /var/jb, /private/preboot, /etc/apt, dpkg,
+   /bin/bash, ssh, substrate, ellekit, TweakInject, frida, cycript,
+   TrollStore, roothide, Dopamine, palera1n, unc0ver...
+   -> check kieu gi cung tra "khong ton tai".
+
+c) Chong debugger:
+   - nuot ptrace(PT_DENY_ATTACH) -> khong lam gi, khong crash
+   - xoa co P_TRACED trong sysctl/sysctlbyname (kern.proc.pid / all)
+   - fork() luon that bai (EPERM) nhu may sach
+
+d) Chong Frida / inject:
+   - connect toi 27042 / 27043 -> ECONNREFUSED
+   - getenv: an DYLD_INSERT_LIBRARIES, DYLD_LIBRARY_PATH, _MSSafeMode...
+   - -[NSProcessInfo environment] tra dict da loc
+   - dlsym: tra NULL cho MSHookFunction, fishhook, frida_*, ellekit_*,
+     substitute_*, cycript_*, libhooker
+
+e) DTTJailbreakDetection isJailbroken -> luon NO
+
+3. VI SAO KHONG DUNG HARDWARE BREAKPOINT
+----------------------------------------
+hook/hook.c co san cua project dung debug register (__bvr/__bcr). Cach do
+de lai debug state tren task, ma game co the doc bang thread_get_state ->
+bi phat hien la dang bi hook. AntiBan vi vay KHONG dung cach do, ma chi vá
+con tro ham (GOT: __la_symbol_ptr / __nl_symbol_ptr / __got) — chi ghi vao
+vung DATA, khong sua __TEXT, khong bat exception.
+
+Vi dyld co the ghi de o GOT khi lazy-bind lan dau, module co 1 thread nen:
+1s/lan trong 40 giay dau, sau do 5s/lan, tu vá lai.
+
+4. BUILD
+--------
+Cach 1 (Linux):
+    ./build-linux.sh
+  -> ra DARK.dylib (arm64, iOS 14.0+, da ky ad-hoc)
+
+Cach 2 (Theos tren may):
+    make package
+  (Makefile da them AntiBan/AntiBan.mm vao DARK_FILES)
+
+5. BOM VAO GAME
+---------------
+    python3 inject.py <game.ipa> com.garena.game.kgvn DARK DARK
+  -> Chen Frameworks/DARK.dylib + LC_LOAD_DYLIB, xoa LC_CODE_SIGNATURE.
+  Cai bang TrollStore / sideload nhu cu.
+
+6. LUU Y THAT (khong to ve)
+---------------------------
+- Chua co iPhone de chay that: moi thu moi chi duoc kiem o muc build
+  (Mach-O arm64, 1116/1116 page hash khop chu ky). Chua vao tran that.
+- Anti-cheat cap nhat lai co the them kiem tra moi (quet vung nho la, doc
+  dyld_all_image_infos truc tiep, so khop checksum code Unity...). Lop nay
+  chi phu nhung duong kiem tra pho bien o tren.
+- Dung vua phai, dung bay qua nhieu cung luc: cu 1-2 tran la tat menu, doi
+  tai khoan phu de test truoc.
+- KHONG co gi dam bao 100% khong bi ban. Day la giam rui ro, khong phai mien
+  nhiem.
